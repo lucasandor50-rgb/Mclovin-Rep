@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bitcoin Self-Custody Security Check</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0a0a0a;
+      color: #e8e8e8;
+      min-height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(135deg, #f7931a 0%, #e8720c 100%);
+      padding: 32px 24px;
+      text-align: center;
+    }
+
+    header h1 {
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: #000;
+      letter-spacing: -0.5px;
+    }
+
+    header p {
+      margin-top: 8px;
+      color: #1a1a1a;
+      font-size: 0.95rem;
+      opacity: 0.85;
+    }
+
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 32px 20px 60px;
+    }
+
+    /* Progress bar */
+    .progress-wrap {
+      margin-bottom: 28px;
+    }
+
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: #888;
+      margin-bottom: 6px;
+    }
+
+    .progress-bar-bg {
+      height: 4px;
+      background: #222;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: #f7931a;
+      border-radius: 99px;
+      transition: width 0.4s ease;
+    }
+
+    /* Question card */
+    .question-card {
+      background: #141414;
+      border: 1px solid #222;
+      border-radius: 14px;
+      padding: 28px 24px;
+      margin-bottom: 16px;
+      display: none;
+    }
+
+    .question-card.active { display: block; }
+
+    .question-number {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: #f7931a;
+      margin-bottom: 10px;
+    }
+
+    .question-text {
+      font-size: 1.08rem;
+      font-weight: 600;
+      line-height: 1.5;
+      margin-bottom: 20px;
+      color: #f0f0f0;
+    }
+
+    .options {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .option {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      background: #1c1c1c;
+      border: 1.5px solid #2a2a2a;
+      border-radius: 10px;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      text-align: left;
+    }
+
+    .option:hover {
+      border-color: #f7931a;
+      background: #1f1a14;
+    }
+
+    .option.selected {
+      border-color: #f7931a;
+      background: #1f1a14;
+    }
+
+    .option-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid #444;
+      flex-shrink: 0;
+      margin-top: 2px;
+      transition: border-color 0.15s, background 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .option.selected .option-dot {
+      border-color: #f7931a;
+      background: #f7931a;
+    }
+
+    .option.selected .option-dot::after {
+      content: '';
+      width: 6px;
+      height: 6px;
+      background: #000;
+      border-radius: 50%;
+    }
+
+    .option-label {
+      font-size: 0.93rem;
+      line-height: 1.45;
+      color: #ccc;
+    }
+
+    .option.selected .option-label { color: #f0f0f0; }
+
+    /* Nav buttons */
+    .nav {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 24px;
+      gap: 12px;
+    }
+
+    .btn {
+      padding: 12px 28px;
+      border-radius: 10px;
+      border: none;
+      font-size: 0.93rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    .btn-secondary {
+      background: #222;
+      color: #aaa;
+    }
+
+    .btn-secondary:hover { background: #2a2a2a; color: #ddd; }
+
+    .btn-primary {
+      background: #f7931a;
+      color: #000;
+      flex: 1;
+    }
+
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-primary:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    /* Result screen */
+    #result { display: none; }
+
+    .score-ring-wrap {
+      text-align: center;
+      margin: 8px 0 32px;
+    }
+
+    .score-ring-wrap svg {
+      overflow: visible;
+    }
+
+    .score-label {
+      font-size: 2.4rem;
+      font-weight: 900;
+      fill: #f0f0f0;
+    }
+
+    .score-sub {
+      font-size: 0.75rem;
+      fill: #888;
+    }
+
+    .grade-badge {
+      display: inline-block;
+      padding: 6px 20px;
+      border-radius: 99px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-top: 12px;
+    }
+
+    .grade-A { background: #0d3d1f; color: #3ecf6e; border: 1px solid #1a6636; }
+    .grade-B { background: #1a3a00; color: #8fd44a; border: 1px solid #3a6e00; }
+    .grade-C { background: #3a2e00; color: #f5c842; border: 1px solid #6e5500; }
+    .grade-D { background: #3a1500; color: #f0852a; border: 1px solid #7a2800; }
+    .grade-F { background: #3a0000; color: #f05a5a; border: 1px solid #7a0000; }
+
+    .section-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: #666;
+      margin: 28px 0 12px;
+    }
+
+    /* Risk items */
+    .risk-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .risk-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      background: #141414;
+      border: 1px solid #222;
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .risk-icon {
+      font-size: 1.1rem;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .risk-text { font-size: 0.9rem; line-height: 1.5; color: #ccc; }
+    .risk-text strong { color: #f0f0f0; display: block; margin-bottom: 2px; }
+
+    /* Recommendations */
+    .rec-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .rec-item {
+      background: #141414;
+      border: 1px solid #222;
+      border-radius: 12px;
+      padding: 18px 18px;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+
+    .rec-priority {
+      font-size: 0.65rem;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 4px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .prio-high { background: #3a0000; color: #f05a5a; }
+    .prio-med  { background: #3a2e00; color: #f5c842; }
+    .prio-low  { background: #0d3d1f; color: #3ecf6e; }
+
+    .rec-body { flex: 1; }
+    .rec-body h4 { font-size: 0.95rem; font-weight: 700; color: #f0f0f0; margin-bottom: 4px; }
+    .rec-body p  { font-size: 0.86rem; line-height: 1.5; color: #aaa; }
+
+    .rec-link {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #f7931a;
+      text-decoration: none;
+    }
+
+    .rec-link:hover { text-decoration: underline; }
+
+    /* Action buttons */
+    .action-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 32px;
+      flex-wrap: wrap;
+    }
+
+    .btn-share {
+      flex: 1;
+      min-width: 140px;
+      background: #1a1a1a;
+      border: 1px solid #333;
+      color: #ddd;
+      padding: 13px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+      text-align: center;
+    }
+
+    .btn-share:hover { background: #242424; }
+
+    .btn-restart {
+      flex: 1;
+      min-width: 140px;
+      background: #f7931a;
+      color: #000;
+      padding: 13px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      transition: opacity 0.15s;
+    }
+
+    .btn-restart:hover { opacity: 0.9; }
+
+    .disclaimer {
+      margin-top: 28px;
+      font-size: 0.75rem;
+      color: #555;
+      line-height: 1.6;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>⚡ Bitcoin Self-Custody Security Check</h1>
+  <p>Überprüfe deine Bitcoin-Sicherheit in 3 Minuten – kostenlos & anonym</p>
+</header>
+
+<div class="container">
+
+  <!-- Progress -->
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-label">
+      <span id="progressText">Frage 1 von 9</span>
+      <span id="progressPct">0%</span>
+    </div>
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="progressFill" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- Questions -->
+  <div id="questions"></div>
+
+  <!-- Navigation -->
+  <div class="nav" id="navButtons" style="display:none;">
+    <button class="btn btn-secondary" id="btnBack" onclick="prevQuestion()">← Zurück</button>
+    <button class="btn btn-primary" id="btnNext" onclick="nextQuestion()" disabled>Weiter →</button>
+  </div>
+
+  <!-- Result -->
+  <div id="result"></div>
+
+</div>
+
+<script>
+const questions = [
+  {
+    text: "Wie bewahrst du deine Seed-Phrase (12/24 Wörter) auf?",
+    category: "seed",
+    options: [
+      { text: "Auf Papier, sicher versteckt zu Hause", score: 2 },
+      { text: "Auf einer Metallplatte (Cryptosteel, Bilodl o.ä.)", score: 4 },
+      { text: "Digital – Foto, Notizen-App oder Cloud", score: 0 },
+      { text: "Ich habe noch keine Seed-Phrase / weiß nicht was das ist", score: 0 },
+    ]
+  },
+  {
+    text: "Wie viele physische Backup-Kopien deiner Seed-Phrase existieren?",
+    category: "backup",
+    options: [
+      { text: "Keine – nur das Original", score: 0 },
+      { text: "Eine Kopie, am selben Ort", score: 1 },
+      { text: "Mindestens eine Kopie, an einem anderen Ort", score: 3 },
+      { text: "Mehrere Kopien, verteilt an verschiedenen Orten", score: 4 },
+    ]
+  },
+  {
+    text: "Welches Gerät verwendest du hauptsächlich für Bitcoin?",
+    category: "device",
+    options: [
+      { text: "Hardware Wallet (Ledger, Trezor, Coldcard, Jade…)", score: 4 },
+      { text: "Mobile Wallet-App (z.B. BlueWallet, Phoenix)", score: 2 },
+      { text: "Desktop-Wallet auf meinem alltäglichen PC", score: 1 },
+      { text: "Nur Exchange/Custodial (z.B. Coinbase, Kraken)", score: 0 },
+    ]
+  },
+  {
+    text: "Hat jemand anderes Zugang zu deiner Seed-Phrase oder deinen Private Keys?",
+    category: "access",
+    options: [
+      { text: "Nein – nur ich", score: 4 },
+      { text: "Eine Vertrauensperson kennt den Aufbewahrungsort", score: 2 },
+      { text: "Mehrere Personen haben Zugang", score: 1 },
+      { text: "Ich bin nicht sicher", score: 0 },
+    ]
+  },
+  {
+    text: "Verwendest du eine Passphrase (25. Wort) zusätzlich zur Seed-Phrase?",
+    category: "passphrase",
+    options: [
+      { text: "Ja, mit einer starken, einzigartigen Passphrase", score: 4 },
+      { text: "Ja, aber ich nutze ein einfaches Wort", score: 2 },
+      { text: "Nein", score: 1 },
+      { text: "Ich weiß nicht was das ist", score: 0 },
+    ]
+  },
+  {
+    text: "Wie verifizierst du Empfangsadressen bei Transaktionen?",
+    category: "verification",
+    options: [
+      { text: "Ich prüfe die komplette Adresse auf dem Hardware-Wallet-Display", score: 4 },
+      { text: "Ich schaue auf Anfang und Ende der Adresse", score: 2 },
+      { text: "Ich kopiere einfach die Adresse und vertraue darauf", score: 0 },
+      { text: "Ich nutze hauptsächlich einen Exchange", score: 0 },
+    ]
+  },
+  {
+    text: "Was würde mit deinen Bitcoin passieren, wenn du morgen nicht mehr da bist?",
+    category: "inheritance",
+    options: [
+      { text: "Meine Familie hat einen klaren Plan und Zugang zur Seed-Phrase", score: 4 },
+      { text: "Jemand weiß grundsätzlich Bescheid, aber kein konkreter Plan", score: 2 },
+      { text: "Niemand hat Zugang – die Bitcoin wären verloren", score: 0 },
+      { text: "Darüber habe ich noch nicht nachgedacht", score: 0 },
+    ]
+  },
+  {
+    text: "Hast du deine Wallet nach dem Erstellen jemals getestet (z.B. kleine Wiederherstellung)?",
+    category: "testing",
+    options: [
+      { text: "Ja, ich habe die Wiederherstellung vollständig getestet", score: 4 },
+      { text: "Ich habe nur geprüft ob die Seed-Phrase lesbar ist", score: 2 },
+      { text: "Nein, aber ich plane es", score: 1 },
+      { text: "Nein, und ich sehe keinen Grund dafür", score: 0 },
+    ]
+  },
+  {
+    text: "Wo kaufst du Bitcoin oder verwendest du Wallets?",
+    category: "opsec",
+    options: [
+      { text: "Über regulierte, bekannte Börsen mit 2FA", score: 3 },
+      { text: "Peer-to-Peer (Bisq, RoboSats) für mehr Privatsphäre", score: 4 },
+      { text: "Auf mehreren Plattformen, gemischt", score: 2 },
+      { text: "Ich nutze hauptsächlich mobile Apps / unbekannte Dienste", score: 0 },
+    ]
+  }
+];
+
+let current = 0;
+let answers = new Array(questions.length).fill(null);
+
+function init() {
+  const container = document.getElementById('questions');
+  container.innerHTML = '';
+  questions.forEach((q, i) => {
+    const card = document.createElement('div');
+    card.className = 'question-card' + (i === 0 ? ' active' : '');
+    card.id = 'q' + i;
+    card.innerHTML = `
+      <div class="question-number">Frage ${i + 1} von ${questions.length}</div>
+      <div class="question-text">${q.text}</div>
+      <div class="options">
+        ${q.options.map((opt, j) => `
+          <button class="option" onclick="selectOption(${i}, ${j})" id="opt-${i}-${j}">
+            <div class="option-dot"></div>
+            <div class="option-label">${opt.text}</div>
+          </button>
+        `).join('')}
+      </div>
+    `;
+    container.appendChild(card);
+  });
+  document.getElementById('navButtons').style.display = 'flex';
+  updateProgress();
+}
+
+function selectOption(qIdx, optIdx) {
+  answers[qIdx] = optIdx;
+  document.querySelectorAll(`#q${qIdx} .option`).forEach((el, i) => {
+    el.classList.toggle('selected', i === optIdx);
+  });
+  document.getElementById('btnNext').disabled = false;
+}
+
+function updateProgress() {
+  const pct = Math.round((current / questions.length) * 100);
+  document.getElementById('progressText').textContent = `Frage ${current + 1} von ${questions.length}`;
+  document.getElementById('progressPct').textContent = pct + '%';
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('btnBack').style.display = current === 0 ? 'none' : 'inline-block';
+  const nextBtn = document.getElementById('btnNext');
+  nextBtn.textContent = current === questions.length - 1 ? 'Ergebnis anzeigen ✓' : 'Weiter →';
+  nextBtn.disabled = answers[current] === null;
+}
+
+function nextQuestion() {
+  if (answers[current] === null) return;
+  if (current < questions.length - 1) {
+    document.getElementById('q' + current).classList.remove('active');
+    current++;
+    document.getElementById('q' + current).classList.add('active');
+    updateProgress();
+  } else {
+    showResult();
+  }
+}
+
+function prevQuestion() {
+  if (current > 0) {
+    document.getElementById('q' + current).classList.remove('active');
+    current--;
+    document.getElementById('q' + current).classList.add('active');
+    document.getElementById('btnNext').disabled = false;
+    updateProgress();
+  }
+}
+
+function calcScore() {
+  let total = 0;
+  let max = 0;
+  answers.forEach((ansIdx, qIdx) => {
+    if (ansIdx !== null) {
+      total += questions[qIdx].options[ansIdx].score;
+      max += Math.max(...questions[qIdx].options.map(o => o.score));
+    }
+  });
+  return { total, max, pct: Math.round((total / max) * 100) };
+}
+
+function getGrade(pct) {
+  if (pct >= 85) return { grade: 'A', label: 'Sehr sicher', cls: 'grade-A' };
+  if (pct >= 70) return { grade: 'B', label: 'Gut aufgestellt', cls: 'grade-B' };
+  if (pct >= 50) return { grade: 'C', label: 'Verbesserungsbedarf', cls: 'grade-C' };
+  if (pct >= 30) return { grade: 'D', label: 'Erhebliche Risiken', cls: 'grade-D' };
+  return { grade: 'F', label: 'Kritisches Risiko', cls: 'grade-F' };
+}
+
+function buildRisks() {
+  const risks = [];
+
+  const device = answers[2];
+  if (device === 2 || device === 3) {
+    risks.push({ icon: '🔑', title: 'Kein Hardware Wallet', desc: 'Software- und Exchange-Wallets sind anfällig für Malware, Phishing und Insolvenzen. Deine Private Keys sollten niemals ein mit dem Internet verbundenes Gerät verlassen.' });
+  }
+
+  const seed = answers[0];
+  if (seed === 2 || seed === 3) {
+    risks.push({ icon: '📸', title: 'Digitale Seed-Phrase', desc: 'Screenshots, Notizen-Apps und Cloud-Backups deiner Seed sind ein Sicherheitsalptraum. Einmal kompromittiert, ist alles verloren – sofort.' });
+  }
+
+  const backup = answers[1];
+  if (backup === 0 || backup === 1) {
+    risks.push({ icon: '🔥', title: 'Unzureichendes Backup', desc: 'Ein einziges Backup am selben Ort schützt nicht vor Feuer, Wassereinbruch oder Diebstahl. Deine Bitcoin könnten unwiederbringlich verloren sein.' });
+  }
+
+  const inheritance = answers[6];
+  if (inheritance === 2 || inheritance === 3) {
+    risks.push({ icon: '⚰️', title: 'Kein Notfallplan', desc: 'Ohne klaren Plan für den Erbfall können deine Bitcoin nach deinem Tod für immer verloren sein. Das passiert bei schätzungsweise 3–4 Millionen BTC.' });
+  }
+
+  const test = answers[7];
+  if (test === 2 || test === 3) {
+    risks.push({ icon: '🧪', title: 'Backup nie getestet', desc: 'Eine nicht getestete Seed-Phrase ist wie eine Versicherung ohne Deckung. Fehler, unleserliche Wörter oder Schreibfehler merkst du erst wenn es zu spät ist.' });
+  }
+
+  const passphrase = answers[4];
+  if (passphrase === 2 || passphrase === 3) {
+    risks.push({ icon: '🔓', title: 'Keine Passphrase', desc: 'Ohne 25. Wort reicht ein gefundener/gestohlener Seed-Backup aus um alle deine Bitcoin zu stehlen. Eine Passphrase ist deine letzte Verteidigungslinie.' });
+  }
+
+  return risks;
+}
+
+function buildRecs() {
+  const recs = [];
+
+  const device = answers[2];
+  if (device !== 0) {
+    recs.push({
+      prio: 'high', label: 'PRIORITÄT',
+      title: 'Hardware Wallet anschaffen',
+      desc: 'Ein Hardware Wallet hält deine Private Keys dauerhaft offline. Selbst wenn dein Computer mit Malware infiziert ist, bleiben deine Bitcoin sicher.',
+      link: '#affiliate-hardware-wallet',
+      linkText: '→ Hardware Wallet empfehlen lassen (21 MILLION)'
+    });
+  }
+
+  const seed = answers[0];
+  if (seed !== 1) {
+    recs.push({
+      prio: seed === 2 || seed === 3 ? 'high' : 'med', label: seed === 2 || seed === 3 ? 'DRINGEND' : 'EMPFOHLEN',
+      title: 'Seed-Phrase auf Metall sichern',
+      desc: 'Stahl oder Titan übersteht Feuer (1000°C+), Wasser und Jahrzehnte. Bilodl, Cryptosteel oder selbst gestanzte Metallplatten sind günstige Optionen.',
+      link: '#affiliate-metal-backup',
+      linkText: '→ Metallbackup-Guide (21 MILLION)'
+    });
+  }
+
+  const backup = answers[1];
+  if (backup === 0 || backup === 1) {
+    recs.push({
+      prio: 'med', label: 'EMPFOHLEN',
+      title: 'Geografisch verteiltes Backup',
+      desc: 'Lagere mindestens eine zweite Kopie deiner Seed-Phrase an einem anderen physischen Ort: Elternhaus, Bankschließfach oder Tresor bei einem Freund.',
+      link: null, linkText: null
+    });
+  }
+
+  const inheritance = answers[6];
+  if (inheritance === 2 || inheritance === 3) {
+    recs.push({
+      prio: 'med', label: 'WICHTIG',
+      title: 'Notfallplan dokumentieren',
+      desc: 'Schreibe einen versiegelten Brief mit klaren Anweisungen für deine Vertrauenspersonen. Was ist Bitcoin, wo ist die Seed, welche Schritte sind nötig.',
+      link: null, linkText: null
+    });
+  }
+
+  const passphrase = answers[4];
+  if (passphrase === 2 || passphrase === 3) {
+    recs.push({
+      prio: 'low', label: 'OPTIONAL',
+      title: 'Passphrase (25. Wort) aktivieren',
+      desc: 'Eine starke Passphrase schützt deine Funds selbst wenn die Seed-Phrase gefunden wird. Wichtig: die Passphrase separat und sicher aufbewahren.',
+      link: null, linkText: null
+    });
+  }
+
+  const test = answers[7];
+  if (test !== 0) {
+    recs.push({
+      prio: test === 3 ? 'high' : 'med', label: test === 3 ? 'DRINGEND' : 'EMPFOHLEN',
+      title: 'Wallet-Wiederherstellung testen',
+      desc: 'Stelle deine Wallet einmal komplett auf einem Ersatzgerät wieder her – bevor du größere Beträge speicherst. Das dauert 15 Minuten und gibt dir Sicherheit.',
+      link: null, linkText: null
+    });
+  }
+
+  return recs;
+}
+
+function getRingColor(pct) {
+  if (pct >= 85) return '#3ecf6e';
+  if (pct >= 70) return '#8fd44a';
+  if (pct >= 50) return '#f5c842';
+  if (pct >= 30) return '#f0852a';
+  return '#f05a5a';
+}
+
+function showResult() {
+  document.getElementById('questions').style.display = 'none';
+  document.getElementById('navButtons').style.display = 'none';
+  document.getElementById('progressWrap').style.display = 'none';
+
+  const { total, max, pct } = calcScore();
+  const { grade, label, cls } = getGrade(pct);
+  const risks = buildRisks();
+  const recs = buildRecs();
+  const color = getRingColor(pct);
+
+  const circumference = 2 * Math.PI * 54;
+  const dashoffset = circumference * (1 - pct / 100);
+
+  const risksHTML = risks.length === 0
+    ? `<div style="color:#3ecf6e;font-size:0.9rem;padding:14px 0;">✓ Keine kritischen Risiken gefunden – gut gemacht!</div>`
+    : risks.map(r => `
+        <div class="risk-item">
+          <div class="risk-icon">${r.icon}</div>
+          <div class="risk-text"><strong>${r.title}</strong>${r.desc}</div>
+        </div>`).join('');
+
+  const recsHTML = recs.length === 0
+    ? `<div style="color:#3ecf6e;font-size:0.9rem;padding:14px 0;">✓ Deine Setup ist vorbildlich!</div>`
+    : recs.map(r => `
+        <div class="rec-item">
+          <div class="rec-priority prio-${r.prio}">${r.label}</div>
+          <div class="rec-body">
+            <h4>${r.title}</h4>
+            <p>${r.desc}</p>
+            ${r.link ? `<a class="rec-link" href="${r.link}">${r.linkText}</a>` : ''}
+          </div>
+        </div>`).join('');
+
+  const shareText = encodeURIComponent(`Mein Bitcoin Self-Custody Security Score: ${pct}% (${label}) ⚡\n\nMach den kostenlosen Check: [link]`);
+
+  document.getElementById('result').innerHTML = `
+    <div class="score-ring-wrap">
+      <svg width="140" height="140" viewBox="0 0 140 140">
+        <circle cx="70" cy="70" r="54" fill="none" stroke="#1c1c1c" stroke-width="10"/>
+        <circle cx="70" cy="70" r="54" fill="none" stroke="${color}" stroke-width="10"
+          stroke-dasharray="${circumference}" stroke-dashoffset="${dashoffset}"
+          stroke-linecap="round" transform="rotate(-90 70 70)"
+          style="transition: stroke-dashoffset 1s ease"/>
+        <text x="70" y="65" text-anchor="middle" class="score-label" style="fill:#f0f0f0;font-size:2.2rem;font-weight:900;font-family:system-ui;">${pct}%</text>
+        <text x="70" y="85" text-anchor="middle" class="score-sub" style="fill:#888;font-size:0.7rem;font-family:system-ui;">${total} / ${max} Punkte</text>
+      </svg>
+      <div><span class="grade-badge ${cls}">${grade} – ${label}</span></div>
+    </div>
+
+    <div class="section-title">⚠️ Erkannte Risiken</div>
+    <div class="risk-list">${risksHTML}</div>
+
+    <div class="section-title">✅ Empfohlene Maßnahmen</div>
+    <div class="rec-list">${recsHTML}</div>
+
+    <div class="action-row">
+      <a class="btn-share" href="https://twitter.com/intent/tweet?text=${shareText}" target="_blank" rel="noopener">
+        𝕏 Ergebnis teilen
+      </a>
+      <button class="btn-restart" onclick="restart()">↺ Nochmal machen</button>
+    </div>
+
+    <p class="disclaimer">
+      Dieser Check dient nur zur Orientierung und ersetzt keine professionelle Sicherheitsberatung.
+      Deine Antworten werden nicht gespeichert oder übertragen – alles läuft lokal im Browser.
+    </p>
+  `;
+
+  document.getElementById('result').style.display = 'block';
+  document.getElementById('result').scrollIntoView({ behavior: 'smooth' });
+}
+
+function restart() {
+  current = 0;
+  answers = new Array(questions.length).fill(null);
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('questions').style.display = 'block';
+  document.getElementById('navButtons').style.display = 'flex';
+  document.getElementById('progressWrap').style.display = 'block';
+  init();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+init();
+</script>
+</body>
+</html>
